@@ -77,6 +77,22 @@ const unwrapData = <T>(body: unknown): T => {
   return body as T;
 };
 
+/** Methods whose non-path parameters Encore decodes from the QUERY STRING
+ * only — a JSON body sent with them is ignored, and the platform answers
+ * "unable to decode query string: missing field …" (LAB-427). */
+const QUERY_PARAM_METHODS: ReadonlySet<HttpMethod> = new Set<HttpMethod>(["GET", "DELETE"]);
+
+/** Appends every defined field of a flat parameter object to `url`'s query
+ * string (keeping any query already in the path). Non-object bodies and
+ * `undefined` fields are skipped; values are stringified as-is. */
+const appendQueryParams = (url: URL, params: unknown): void => {
+  if (params === null || typeof params !== "object") return;
+  for (const [key, value] of Object.entries(params as Record<string, unknown>)) {
+    if (value === undefined) continue;
+    url.searchParams.set(key, String(value));
+  }
+};
+
 /**
  * Thin wrapper around the SimplX platform REST API. Holds no state beyond
  * the connection it was built from and contains no application logic — every
@@ -93,15 +109,18 @@ const unwrapData = <T>(body: unknown): T => {
 export const createPlatformClient = (connection: PlatformConnection): PlatformClient => {
   const request = async <T>(options: PlatformRequestOptions): Promise<T> => {
     const url = new URL(options.path, connection.baseUrl);
+    const method = options.method ?? "GET";
     const init: RequestInit = {
-      method: options.method ?? "GET",
+      method,
       headers: {
         Authorization: `Bearer ${connection.bearerToken}`,
         "X-Tenant-Slug": connection.tenantSlug,
         "Content-Type": "application/json",
       },
     };
-    if (options.body !== undefined) {
+    if (QUERY_PARAM_METHODS.has(method)) {
+      appendQueryParams(url, options.body);
+    } else if (options.body !== undefined) {
       init.body = JSON.stringify(options.body);
     }
     const response = await fetch(url, init);

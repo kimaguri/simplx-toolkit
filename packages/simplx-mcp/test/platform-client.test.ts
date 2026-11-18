@@ -79,17 +79,51 @@ describe("createPlatformClient — response envelope unwrapping (T050)", () => {
     expect(result).toEqual({ version: 8, entityName: "contacts" });
   });
 
-  it("sends the write body as JSON and defaults to POST, honoring an explicit method (e.g. DELETE) when given", async () => {
+  it("sends the write body as JSON and defaults to POST, honoring an explicit method when given", async () => {
+    const fetchMock = vi.fn(async (_url: URL | string, _init?: RequestInit) => jsonResponse({ data: { version: 2, entityName: "contacts" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    const client = createPlatformClient(createTestProfile(CONNECTION));
+
+    await client.write("/api/v1/meta/entities/t1/app1/contacts", { expectedVersion: 7 }, "PUT");
+
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [URL, RequestInit];
+    expect(init.method).toBe("PUT");
+    expect(init.body).toBe(JSON.stringify({ expectedVersion: 7 }));
+    expect(new URL(url).search).toBe("");
+    expect((init.headers as Record<string, string>)["Content-Type"]).toBe("application/json");
+  });
+
+  // LAB-427: Encore decodes the non-path parameters of a DELETE endpoint
+  // from the QUERY STRING only — a JSON body is ignored, and the platform
+  // answered "unable to decode query string: missing field expectedVersion".
+  it("DELETE carries its parameters in the query string, not in a body", async () => {
     const fetchMock = vi.fn(async (_url: URL | string, _init?: RequestInit) => jsonResponse({ data: { entityName: "contacts", deleted: true } }));
     vi.stubGlobal("fetch", fetchMock);
     const client = createPlatformClient(createTestProfile(CONNECTION));
 
-    await client.write("/api/v1/meta/entities/t1/app1/contacts", { expectedVersion: 7 }, "DELETE");
+    await client.write("/api/v1/meta/entities/t1/app1/contacts", { expectedVersion: 7, changeSource: "mcp" }, "DELETE");
 
-    const [, init] = fetchMock.mock.calls[0] as unknown as [URL, RequestInit];
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [URL, RequestInit];
+    const parsed = new URL(url);
     expect(init.method).toBe("DELETE");
-    expect(init.body).toBe(JSON.stringify({ expectedVersion: 7 }));
-    expect((init.headers as Record<string, string>)["Content-Type"]).toBe("application/json");
+    expect(init.body).toBeUndefined();
+    expect(parsed.pathname).toBe("/api/v1/meta/entities/t1/app1/contacts");
+    expect(parsed.searchParams.get("expectedVersion")).toBe("7");
+    expect(parsed.searchParams.get("changeSource")).toBe("mcp");
+  });
+
+  it("DELETE skips undefined parameters and keeps a query already present in the path", async () => {
+    const fetchMock = vi.fn(async (_url: URL | string, _init?: RequestInit) => jsonResponse({ data: {} }));
+    vi.stubGlobal("fetch", fetchMock);
+    const client = createPlatformClient(createTestProfile(CONNECTION));
+
+    await client.write("/api/v1/x?keep=1", { expectedVersion: 3, reason: undefined }, "DELETE");
+
+    const [url] = fetchMock.mock.calls[0] as unknown as [URL, RequestInit];
+    const parsed = new URL(url);
+    expect(parsed.searchParams.get("keep")).toBe("1");
+    expect(parsed.searchParams.get("expectedVersion")).toBe("3");
+    expect(parsed.searchParams.has("reason")).toBe(false);
   });
 });
 
