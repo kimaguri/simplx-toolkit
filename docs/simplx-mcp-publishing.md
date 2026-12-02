@@ -13,7 +13,7 @@ first release runs.
 
 ## Release flow
 
-Workflow: `.github/workflows/publish-simplx-mcp.yml`
+Workflow: `.gitea/workflows/publish-simplx-mcp.yml` (Gitea reads only `.gitea/workflows` when that folder exists)
 
 - Triggers: push to `main` touching `packages/simplx-mcp/**`, or manual
   `workflow_dispatch`.
