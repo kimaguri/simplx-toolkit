@@ -23,6 +23,9 @@
   "engines": {
     "node": ">=20"
   },
+  "publishConfig": {
+    "registry": "https://git.sadmin.app/api/packages/simplx/npm/"
+  },
   "scripts": {
     "build": "node scripts/embed-knowledge.mjs && tsc -p tsconfig.build.json",
     "prepack": "pnpm run build",
