@@ -1,28 +1,32 @@
-name: Publish simplx-mcp (manual)
+name: Publish simplx-mcp
 
-# LAB-257 T147 — DRAFT, deliberately inert. Does NOT run on push or tag; the
-# only trigger is a manual dispatch that also requires typing a literal
-# confirmation string, and even then `pnpm publish` has no real credential
-# to authenticate with (see the two placeholders below) until someone
-# completes the two decisions recorded in docs/simplx-mcp-publishing.md:
-# which registry/namespace to publish under, and whether this package
-# should be public at all given what it documents about the platform's
-# meta-editing auth surface. This file exists so the release step itself
-# does not have to be designed from scratch once those decisions land —
-# it is not an invitation to fill in the placeholders without reading that
-# document first.
+# Publishes @simplx/simplx-mcp to the Gitea npm registry (private org `simplx`).
+# Decision recorded in docs/simplx-mcp-publishing.md.
+#
+# Re-runs are idempotent: if the version in packages/simplx-mcp/package.json is
+# already in the registry, the publish is skipped. Bump the version to release.
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - "packages/simplx-mcp/**"
   workflow_dispatch:
-    inputs:
-      confirm:
-        description: 'Type "publish" to confirm — this pushes a real package version'
-        required: true
+
+concurrency:
+  group: publish-simplx-mcp
+  cancel-in-progress: false
+
+env:
+  GITEA_NPM_REGISTRY: "https://git.sadmin.app/api/packages/simplx/npm/"
 
 jobs:
   publish:
     runs-on: ubuntu-latest
-    if: github.event.inputs.confirm == 'publish'
+    permissions:
+      contents: read
+      packages: write
     defaults:
       run:
         working-directory: packages/simplx-mcp
@@ -32,32 +36,56 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-          # DECISION (docs/simplx-mcp-publishing.md, "Decision 1"): must
-          # match whichever registry the owner picks — public npm
-          # ("https://registry.npmjs.org") or GitHub Packages
-          # ("https://npm.pkg.github.com"), scoped to this repo's own
-          # GitHub owner. Left as an obviously-fake placeholder rather
-          # than a real registry URL so this workflow cannot accidentally
-          # publish to the wrong place if ever run before that decision.
-          registry-url: "REGISTRY_URL_PLACEHOLDER"
+          registry-url: "https://git.sadmin.app/api/packages/simplx/npm/"
+          scope: "@simplx"
+
+      - name: Read package version
+        id: meta
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Skip when this version is already published
+        id: check
+        env:
+          # Gitea built-in Actions token. If it cannot write packages in this
+          # Gitea instance, fall back to an owner PAT with write:package scope
+          # stored as the secret SIMPLX_MCP_PUBLISH_TOKEN (replace the value
+          # below with secrets.SIMPLX_MCP_PUBLISH_TOKEN).
+          NODE_AUTH_TOKEN: ${{ secrets.GITEA_TOKEN }}
+          PKG_VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          spec="@simplx/simplx-mcp@${PKG_VERSION}"
+          if out=$(npm view "$spec" version --registry "$GITEA_NPM_REGISTRY" 2>/dev/null) && [ -n "$out" ]; then
+            echo "::notice::${spec} is already published; skipping publish"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - uses: pnpm/action-setup@v4
+        if: steps.check.outputs.skip != 'true'
+        with:
+          version: 11.8.0
 
-      - run: pnpm install --frozen-lockfile
+      - name: Install
+        if: steps.check.outputs.skip != 'true'
+        run: pnpm install --frozen-lockfile
 
-      - run: pnpm run build
+      - name: Build
+        if: steps.check.outputs.skip != 'true'
+        run: pnpm run build
 
-      # Verifies the package is what T147 checked it to be before
-      # publishing anything — `pnpm pack` runs `prepack` (the build) again
-      # and produces the exact tarball `pnpm publish` would push.
-      - run: pnpm pack
+      - name: Test
+        if: steps.check.outputs.skip != 'true'
+        run: pnpm test
 
-      - run: pnpm publish --no-git-checks
+      - name: Pack (verify tarball)
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/simplx-mcp-pack"
+          pnpm pack --pack-destination "$RUNNER_TEMP/simplx-mcp-pack"
+
+      - name: Publish
+        if: steps.check.outputs.skip != 'true'
         env:
-          # NAMED PLACEHOLDER, not a real secret — this name does not exist
-          # in this repo's Actions secrets today, so this step fails closed
-          # if run as-is. Whoever sets this workflow up for real creates
-          # the actual token (an npm access token for public npm, or a
-          # GitHub PAT with `write:packages` for GitHub Packages) and adds
-          # it under this exact name.
-          NODE_AUTH_TOKEN: ${{ secrets.SIMPLX_MCP_PUBLISH_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.GITEA_TOKEN }}
+        run: pnpm publish --no-git-checks
