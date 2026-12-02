@@ -20,18 +20,37 @@ concurrency:
 
 env:
   GITEA_NPM_REGISTRY: "https://git.sadmin.app/api/packages/simplx/npm/"
+  # Same Infisical coordinates as simplx-core publish-packages.yml; the
+  # client id/secret are org-level Actions secrets of `simplx`.
+  INFISICAL_DOMAIN: https://vault.sadmin.app
+  INFISICAL_PROJECT_ID: 4df1f0c2-4ed6-4685-9fca-5065d85c1411
+  INFISICAL_ENV: test
+  INFISICAL_PATH: /ci
+  INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
+  INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
 
 jobs:
   publish:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write
     defaults:
       run:
         working-directory: packages/simplx-mcp
     steps:
       - uses: actions/checkout@v4
+
+      # REGISTRY_TOKEN (Infisical /ci, the token simplx-core uses to publish to
+      # this registry) lands in the job environment via $GITHUB_ENV, masked.
+      - name: Fetch CI secrets (Infisical)
+        uses: https://git.sadmin.app/simplx/dotgithub/.gitea/actions/with-secrets@main
+        with:
+          project: ${{ env.INFISICAL_PROJECT_ID }}
+          environment: ${{ env.INFISICAL_ENV }}
+          path: ${{ env.INFISICAL_PATH }}
+          domain: ${{ env.INFISICAL_DOMAIN }}
+          client_id: ${{ env.INFISICAL_CLIENT_ID }}
+          client_secret: ${{ env.INFISICAL_CLIENT_SECRET }}
 
       - uses: actions/setup-node@v4
         with:
@@ -46,10 +65,9 @@ jobs:
       - name: Skip when this version is already published
         id: check
         env:
-          # Owner PAT with write:package, stored as the Actions secret
-          # SIMPLX_MCP_PUBLISH_TOKEN. Gitea 1.27's built-in token got E401 on
-          # npm publish (run 4330), so it is not used.
-          NODE_AUTH_TOKEN: ${{ secrets.SIMPLX_MCP_PUBLISH_TOKEN }}
+          # REGISTRY_TOKEN from Infisical (step above). Gitea 1.27's built-in
+          # Actions token got E401 on npm publish (run 4330), so it is not used.
+          NODE_AUTH_TOKEN: ${{ env.REGISTRY_TOKEN }}
           PKG_VERSION: ${{ steps.meta.outputs.version }}
         run: |
           spec="@simplx/simplx-mcp@${PKG_VERSION}"
@@ -87,5 +105,5 @@ jobs:
       - name: Publish
         if: steps.check.outputs.skip != 'true'
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.SIMPLX_MCP_PUBLISH_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ env.REGISTRY_TOKEN }}
         run: pnpm publish --no-git-checks
