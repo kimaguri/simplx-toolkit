@@ -17,8 +17,9 @@ Workflow: `.gitea/workflows/publish-simplx-mcp.yml` (Gitea reads only `.gitea/wo
 
 - Triggers: push to `main` touching `packages/simplx-mcp/**`, or manual
   `workflow_dispatch`.
-- Auth: `secrets.GITEA_TOKEN` (Gitea built-in Actions token), used as
-  `NODE_AUTH_TOKEN`. The job requests `packages: write`.
+- Auth: the Actions secret `SIMPLX_MCP_PUBLISH_TOKEN` (owner PAT with
+  `write:package`), used as `NODE_AUTH_TOKEN`. The built-in Gitea token got
+  E401 on publish (run 4330), so it is not used.
 - Idempotent: if `@simplx/simplx-mcp@<version>` already exists in the registry,
   the run skips the publish. To release, bump `version` in `package.json`.
 - Steps: install (frozen lockfile), build, test, pack, publish.
@@ -32,10 +33,8 @@ earlier plan; drop `"scripts"` from `files` if it should not ship.
 
 ## Owner actions
 
-1. Confirm the built-in `GITEA_TOKEN` can publish npm packages on
-   git.sadmin.app. If it cannot, create a PAT with `write:package`, store it
-   as the Actions secret `SIMPLX_MCP_PUBLISH_TOKEN`, and set `NODE_AUTH_TOKEN`
-   in the workflow to that secret.
+1. Create a PAT with `write:package` and store it as the Actions secret
+   `SIMPLX_MCP_PUBLISH_TOKEN` (repo simplx-toolkit or org simplx).
 2. Consumers: create a `read:package` token and add to `~/.npmrc`:
    `@simplx:registry=https://git.sadmin.app/api/packages/simplx/npm/` and
    `//git.sadmin.app/api/packages/simplx/npm/:_authToken=<token>`.

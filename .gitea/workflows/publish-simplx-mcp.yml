@@ -46,11 +46,10 @@ jobs:
       - name: Skip when this version is already published
         id: check
         env:
-          # Gitea built-in Actions token. If it cannot write packages in this
-          # Gitea instance, fall back to an owner PAT with write:package scope
-          # stored as the secret SIMPLX_MCP_PUBLISH_TOKEN (replace the value
-          # below with secrets.SIMPLX_MCP_PUBLISH_TOKEN).
-          NODE_AUTH_TOKEN: ${{ secrets.GITEA_TOKEN }}
+          # Owner PAT with write:package, stored as the Actions secret
+          # SIMPLX_MCP_PUBLISH_TOKEN. Gitea 1.27's built-in token got E401 on
+          # npm publish (run 4330), so it is not used.
+          NODE_AUTH_TOKEN: ${{ secrets.SIMPLX_MCP_PUBLISH_TOKEN }}
           PKG_VERSION: ${{ steps.meta.outputs.version }}
         run: |
           spec="@simplx/simplx-mcp@${PKG_VERSION}"
@@ -88,5 +87,5 @@ jobs:
       - name: Publish
         if: steps.check.outputs.skip != 'true'
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITEA_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.SIMPLX_MCP_PUBLISH_TOKEN }}
         run: pnpm publish --no-git-checks
