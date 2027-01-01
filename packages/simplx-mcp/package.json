@@ -1,6 +1,6 @@
 {
   "name": "@simplx/simplx-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "MCP server exposing SimplX tenant UI metadata operations to AI agents. Thin wrapper over the SimplX platform REST API — no state, no application logic.",
   "type": "module",
   "license": "UNLICENSED",
