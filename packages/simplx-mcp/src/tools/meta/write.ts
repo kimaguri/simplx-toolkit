@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { tenantUuid } from "./tenant.js";
 import type { ToolDefinition } from "../registry.js";
 
 /** The requirement text shared by every write tool whose `expectedVersion`
@@ -17,7 +18,7 @@ export const expectedVersionOnUpdateDescription = (getterToolName: string): stri
  * Schema (T241): `expectedVersion` stays optional (creation has no version
  * to give), but its `.describe()` spells out when omitting it is wrong. */
 export const writeEntityInputSchema = {
-  tenant: z.string(),
+  tenant: tenantUuid,
   app: z.string(),
   entity: z.string(),
   expectedVersion: z.number().optional().describe(expectedVersionOnUpdateDescription("meta.get_entity")),
@@ -110,7 +111,7 @@ export interface DeleteEntityArgs {
  * level too (not merely checked at runtime below): deletion has no
  * creation-like "no version yet" case the way write does. */
 export const deleteEntityInputSchema = {
-  tenant: z.string().describe("Tenant id, as returned by meta.list_apps."),
+  tenant: tenantUuid,
   app: z.string().describe("App name, as returned by meta.list_apps."),
   entity: z.string().describe("Entity name, as listed under this app by meta.list_apps."),
   expectedVersion: z

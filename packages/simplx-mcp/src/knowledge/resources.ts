@@ -39,7 +39,7 @@ export const KNOWLEDGE_PROMPTS = [
     title: "Add a field to an entity",
     description: "Step-by-step: add one field to an entity's form and/or table through the meta.* tools, with version check and verification.",
     argsSchema: {
-      tenant: z.string().describe("Tenant id (from meta.list_apps or the operator)."),
+      tenant: z.string().describe("Tenant UUID (tenants.id), not the slug; from the admin tenant page URL (/tenants/<uuid>) or the operator."),
       app: z.string().describe("App name inside the tenant."),
       entity: z.string().describe("entityName to change."),
       field: z.string().describe("What the field is: name (dataIndex), type, where it goes (form/table/both), any data source."),

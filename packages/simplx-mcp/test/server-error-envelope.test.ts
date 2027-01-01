@@ -50,7 +50,7 @@ describe("platform error envelope through MCP (LAB-257 T254)", () => {
     const client = await connect();
     const result = await client.callTool({
       name: "meta.write_entity",
-      arguments: { tenant: "t", app: "a", entity: "e", expectedVersion: 1, config: {} },
+      arguments: { tenant: "8f14e45f-ceea-467a-9f3c-2b1d6e7a9c10", app: "a", entity: "e", expectedVersion: 1, config: {} },
     });
     expect(result.isError).toBe(true);
     const text = (result.content as Array<{ type: string; text?: string }>).map((c) => c.text ?? "").join("");

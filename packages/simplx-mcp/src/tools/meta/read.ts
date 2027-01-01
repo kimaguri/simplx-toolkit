@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { tenantUuid } from "./tenant.js";
 import type { ToolDefinition } from "../registry.js";
 
 /**
@@ -43,9 +44,7 @@ export interface ListAppsArgs {
 /** {@link ListAppsArgs} as a Zod raw shape — becomes this tool's JSON
  * Schema (LAB-257 T243). */
 export const listAppsInputSchema = {
-  tenant: z.string().describe(
-    "Tenant id to list apps for — the tenant whose meta the agent is working in.",
-  ),
+  tenant: tenantUuid,
 } satisfies z.ZodRawShape;
 
 /** One entity's name and current version, as listed under its owning app. */
@@ -98,7 +97,7 @@ export interface GetEntityArgs {
 /** {@link GetEntityArgs} as a Zod raw shape — becomes this tool's JSON
  * Schema (LAB-257 T243). */
 export const getEntityInputSchema = {
-  tenant: z.string().describe("Tenant id, as returned by meta.list_apps."),
+  tenant: tenantUuid,
   app: z.string().describe("App name, as returned by meta.list_apps."),
   entity: z.string().describe("Entity name, as listed under this app by meta.list_apps."),
 } satisfies z.ZodRawShape;

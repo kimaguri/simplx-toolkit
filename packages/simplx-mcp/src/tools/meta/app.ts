@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { tenantUuid } from "./tenant.js";
 import type { ToolDefinition } from "../registry.js";
 import { expectedVersionOnUpdateDescription } from "./write.js";
 
@@ -39,7 +40,7 @@ export interface GetAppArgs {
 /** {@link GetAppArgs} as a Zod raw shape — becomes this tool's JSON Schema
  * (LAB-257 T243). */
 export const getAppInputSchema = {
-  tenant: z.string().describe("Tenant id, as returned by meta.list_apps."),
+  tenant: tenantUuid,
   app: z.string().describe("App name, as returned by meta.list_apps."),
 } satisfies z.ZodRawShape;
 
@@ -90,7 +91,7 @@ export interface WriteAppArgs {
  * Schema (T241): `expectedVersion` stays optional (creation has no version
  * to give), but its `.describe()` spells out when omitting it is wrong. */
 export const writeAppInputSchema = {
-  tenant: z.string(),
+  tenant: tenantUuid,
   app: z.string(),
   expectedVersion: z.number().optional().describe(expectedVersionOnUpdateDescription("meta.get_app")),
   config: z.unknown(),

@@ -4,7 +4,7 @@ Meta = JSON describing tenant applications: entities (CRUD or plugin), their fie
 
 ## Addressing
 
-- `tenant` — tenant id (uuid), from `meta.list_apps` or the operator.
+- `tenant` — tenant UUID (`tenants.id`), not the tenant slug. Get it from the operator, or from the tenant's page in the admin app (`/tenants/<uuid>` in the address bar). `meta.list_apps` does not return it. The promotion tools (`meta.promote_preview`, `meta.promote`) take `tenantSlug` instead.
 - `app` — app name inside the tenant (usually the tenant's slug: `intellhouse`, `helpdev`, `koreana`).
 - `entity` — `entityName` (`contracts`, `contacts`, ...).
 - `templateKey` — a system template (`contracts`, `contacts`, `deals`, ...), tenant-less.

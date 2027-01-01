@@ -1,11 +1,13 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createProdProfile, createTestProfile, type Profile } from "../src/profiles/index.js";
 import { createSimplxMcpServer } from "../src/server.js";
-import { META_GUIDE, META_TYPES_REFERENCE, SERVER_INSTRUCTIONS } from "../src/knowledge/index.js";
+import { KNOWLEDGE_PROMPTS, META_GUIDE, META_TYPES_REFERENCE, SERVER_INSTRUCTIONS } from "../src/knowledge/index.js";
+import { promotePreviewTool, promoteTool } from "../src/tools/meta/promote.js";
 
 /**
  * LAB-257 T259 — the server carries its own knowledge: operating rules as
@@ -86,5 +88,81 @@ describe("server knowledge (LAB-257 T259)", () => {
     expect(byName["meta.rollback"]).toContain("meta.versions");
     expect(byName["meta.validate"]).toContain("unknownComponents");
     expect(byName["meta.diff"]).toContain("raw");
+  });
+});
+
+/**
+ * LAB-536 T009 (FR-004) — `tenant` on the meta tools is the tenant UUID
+ * (`tenants.id`), never the slug, and the text says where an agent gets it.
+ * `meta.list_apps` does not return the id (`listTenantApps` answers only
+ * `{ apps }`), so the text must not claim it does.
+ */
+/** The text from `start` up to the next `stop` (or the end of the text). */
+const sectionOf = (text: string, start: string, stop: string): string => {
+  const from = text.indexOf(start);
+  expect(from, `"${start}" must exist`).toBeGreaterThanOrEqual(0);
+  const next = text.indexOf(stop, from + start.length);
+  return next === -1 ? text.slice(from) : text.slice(from, next);
+};
+
+const expectUuidRule = (block: string): void => {
+  expect(block).toMatch(/UUID/);
+  expect(block).toContain("tenants.id");
+  expect(block).toMatch(/not the (tenant )?slug/i);
+  expect(block).toContain("/tenants/<uuid>");
+  expect(block).toContain("operator");
+  expect(block).toContain("tenantSlug");
+};
+
+describe("tenant parameter is a UUID, and the text says where to get it (LAB-536 T009)", () => {
+  it("the server instructions' TENANT block names the UUID, not the slug, and where an agent gets it", () => {
+    expectUuidRule(sectionOf(SERVER_INSTRUCTIONS, "TENANT:", "\n\n"));
+    expect(SERVER_INSTRUCTIONS).not.toContain("Tenant ids come from meta.list_apps");
+  });
+
+  it("the guide's Addressing section names the UUID, not the slug, and where an agent gets it", () => {
+    const addressing = sectionOf(META_GUIDE, "## Addressing", "\n## ");
+    expectUuidRule(addressing);
+    expect(META_GUIDE).not.toContain("(uuid), from `meta.list_apps`");
+  });
+});
+
+/**
+ * LAB-536 T009 follow-up — no source text claims that `meta.list_apps` returns
+ * the tenant id. The UUID comes from the admin tenant page URL
+ * (`/tenants/<uuid>`), from `GET /api/v1/tenants/list` (platform admin) or
+ * from the operator.
+ */
+const FALSE_ID_CLAIMS = ["tenant id from meta.list_apps", "from meta.list_apps or the operator"] as const;
+const SRC_DIR = fileURLToPath(new URL("../src", import.meta.url));
+
+const sourceFiles = (): string[] =>
+  readdirSync(SRC_DIR, { recursive: true })
+    .map(String)
+    .filter((file) => /\.(ts|md)$/.test(file));
+
+describe("no text claims meta.list_apps returns the tenant id (LAB-536 T009 follow-up)", () => {
+  it("no file under src/ carries the false claim", () => {
+    for (const file of sourceFiles()) {
+      const text = readFileSync(join(SRC_DIR, file), "utf8");
+      for (const claim of FALSE_ID_CLAIMS) {
+        expect(text, `${file} must not contain "${claim}"`).not.toContain(claim);
+      }
+    }
+  });
+
+  it("the meta_add_field prompt's tenant argument names the UUID, not the slug, and where to get it", () => {
+    const prompt = KNOWLEDGE_PROMPTS.find((p) => p.name === "meta_add_field");
+    expect(prompt?.argsSchema.tenant.description).toBe(
+      "Tenant UUID (tenants.id), not the slug; from the admin tenant page URL (/tenants/<uuid>) or the operator.",
+    );
+  });
+
+  it("meta.promote_preview and meta.promote say the other meta.* tools take the tenant UUID, and keep the slug", () => {
+    for (const tool of [promotePreviewTool, promoteTool]) {
+      const description = tool.inputSchema["tenantSlug"]?.description ?? "";
+      expect(description, `${tool.name}.tenantSlug`).toContain("unlike every other meta.* tool (which take the tenant UUID).");
+      expect(description, `${tool.name}.tenantSlug`).toContain("The tenant's SLUG, not its id");
+    }
   });
 });

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { tenantUuid } from "./tenant.js";
 import type { ToolDefinition } from "../registry.js";
 
 /**
@@ -67,11 +68,10 @@ export interface VersionsArgs {
  * mutually-exclusive-optionals convention `meta.rollback`'s own address
  * fields already use. */
 export const versionsInputSchema = {
-  tenant: z
-    .string()
+  tenant: tenantUuid
     .optional()
     .describe(
-      "Tenant id, as returned by meta.list_apps. Required together with app when reading an " +
+      "Tenant UUID (tenants.id), not the tenant slug. Required together with app when reading an " +
         "entity's or an app's history; omit together with app when templateKey is given.",
     ),
   app: z
@@ -193,11 +193,10 @@ export interface RollbackArgs {
  * JSON Schema in `test/read-input-schema.test.ts`, not the Zod source.
  */
 export const rollbackInputSchema = {
-  tenant: z
-    .string()
+  tenant: tenantUuid
     .optional()
     .describe(
-      "Tenant id, as returned by meta.list_apps. Required together with app when rolling back " +
+      "Tenant UUID (tenants.id), not the tenant slug. Required together with app when rolling back " +
         "an entity or an app description; omit together with app when templateKey is given.",
     ),
   app: z

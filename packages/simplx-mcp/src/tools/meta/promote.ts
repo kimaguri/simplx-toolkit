@@ -64,7 +64,7 @@ const addressingSchemaFields = {
     .optional()
     .describe(
       "The tenant's SLUG, not its id — promotion addresses tenants by slug, unlike every other " +
-        "meta.* tool (which use the tenant id from meta.list_apps). Required together with app " +
+        "meta.* tool (which take the tenant UUID). Required together with app " +
         "for an app or entity promotion; MUST be omitted when templateKey is given (templates " +
         "are cross-tenant).",
     ),

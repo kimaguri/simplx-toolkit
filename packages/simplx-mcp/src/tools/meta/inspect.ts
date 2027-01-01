@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { tenantUuid } from "./tenant.js";
 import type { ToolDefinition } from "../registry.js";
 import type { GetEntityResult } from "./read.js";
 
@@ -81,7 +82,7 @@ export interface DiffArgs {
 /** {@link DiffArgs} as a Zod raw shape — becomes this tool's JSON Schema
  * (LAB-257 T243). */
 export const diffInputSchema = {
-  tenant: z.string().describe("Tenant id, as returned by meta.list_apps."),
+  tenant: tenantUuid,
   app: z.string().describe("App name, as returned by meta.list_apps."),
   entity: z.string().describe("Entity name, as listed under this app by meta.list_apps."),
   proposedConfig: z.unknown().describe(
